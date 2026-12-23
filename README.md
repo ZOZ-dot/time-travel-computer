@@ -10,7 +10,7 @@ Going back means restoring the last snapshot.
 
 ```bash
 gcc -Wall -Wextra main.c -o computer
-./computer
+./computer demo.txt
 ```
 
 ## Commands
@@ -25,7 +25,7 @@ You can type several commands on one line: `nnnb` runs three steps and goes back
 
 ## Example
 
-The built-in program calculates (5 + 3) * 2:
+`demo.txt` calculates (5 + 3) * 2:
 
 ```
 > n
@@ -37,6 +37,9 @@ step 2, stack: [ 5 3 ]
 ```
 
 ## Instructions
+
+Write your own program in a text file, with one instruction per line.
+Only `PUSH` needs a number, for example `PUSH 5`.
 
 | Instruction | What it does                                     |
 |-------------|--------------------------------------------------|

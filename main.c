@@ -1,15 +1,19 @@
 /*
  * Time-Travel Computer
- * Version 2: a tiny computer that can also go back in time.
+ * Version 3: reads its program from a text file.
  *
  * Compile: gcc -Wall -Wextra main.c -o computer
- * Run:     ./computer
+ * Run:     ./computer demo.txt
  */
 #include <stdio.h>
+#include <string.h>
 
 #define STACK_SIZE 16
 #define HISTORY_SIZE 100
 #define INPUT_SIZE 32
+#define PROGRAM_SIZE 100
+#define LINE_SIZE 80
+#define WORD_SIZE 16
 
 /* The instructions our computer understands. */
 typedef enum {
@@ -61,8 +65,13 @@ static int pop(Computer *c)
 }
 
 /* Execute exactly one instruction. */
-static void step(Computer *c, const Instruction *program)
+static void step(Computer *c, const Instruction *program, int length)
 {
+    if (c->pc >= length) {
+        stop_with_error(c, "the program has no HALT");
+        return;
+    }
+
     Instruction current = program[c->pc];
     c->pc++;
 
@@ -108,18 +117,86 @@ static void show_stack(const Computer *c)
     printf(" ]\n");
 }
 
-int main(void)
+/* Translate a word into an OpCode. Returns 1 if the word is known, else 0. */
+static int find_op(const char *word, OpCode *op)
 {
-    /* This program calculates (5 + 3) * 2. */
-    const Instruction program[] = {
-        { OP_PUSH, 5 },
-        { OP_PUSH, 3 },
-        { OP_ADD, 0 },
-        { OP_PUSH, 2 },
-        { OP_MUL, 0 },
-        { OP_PRINT, 0 },
-        { OP_HALT, 0 }
-    };
+    if (strcmp(word, "PUSH") == 0) {
+        *op = OP_PUSH;
+    } else if (strcmp(word, "ADD") == 0) {
+        *op = OP_ADD;
+    } else if (strcmp(word, "MUL") == 0) {
+        *op = OP_MUL;
+    } else if (strcmp(word, "PRINT") == 0) {
+        *op = OP_PRINT;
+    } else if (strcmp(word, "HALT") == 0) {
+        *op = OP_HALT;
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+/* Read a program from a text file. Returns its length, or -1 on error. */
+static int load_program(const char *filename, Instruction *program)
+{
+    char line[LINE_SIZE];
+    int length = 0;
+    int line_number = 0;
+
+    FILE *file = fopen(filename, "r");
+    if (file == NULL) {
+        printf("ERROR: cannot open %s\n", filename);
+        return -1;
+    }
+
+    while (fgets(line, sizeof line, file) != NULL) {
+        char word[WORD_SIZE];
+        Instruction instruction = { OP_HALT, 0 };
+
+        line_number++;
+
+        /* Split the line into a word and, if there is one, a number. */
+        int parts = sscanf(line, "%15s %d", word, &instruction.value);
+        if (parts < 1) {
+            continue; /* empty line */
+        }
+
+        const char *problem = NULL;
+        if (!find_op(word, &instruction.op)) {
+            problem = "unknown instruction";
+        } else if (instruction.op == OP_PUSH && parts != 2) {
+            problem = "PUSH needs a number";
+        } else if (length == PROGRAM_SIZE) {
+            problem = "the program is too long";
+        }
+
+        if (problem != NULL) {
+            printf("ERROR in line %d: %s\n", line_number, problem);
+            fclose(file);
+            return -1;
+        }
+
+        program[length] = instruction;
+        length++;
+    }
+
+    fclose(file);
+    return length;
+}
+
+int main(int argc, char *argv[])
+{
+    Instruction program[PROGRAM_SIZE];
+
+    if (argc != 2) {
+        printf("Usage: ./computer program.txt\n");
+        return 1;
+    }
+
+    int length = load_program(argv[1], program);
+    if (length < 0) {
+        return 1;
+    }
 
     Computer computer = { .running = 1 };
     Computer history[HISTORY_SIZE]; /* places for snapshots */
@@ -149,7 +226,7 @@ int main(void)
                 } else {
                     history[saved] = computer; /* take a snapshot */
                     saved++;                   /* next empty place */
-                    step(&computer, program);
+                    step(&computer, program, length);
                     show_stack(&computer);
                 }
             } else if (command == 'b') {
