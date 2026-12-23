@@ -23,7 +23,7 @@ gcc -Wall -Wextra main.c -o computer
 
 ## Example
 
-The built-in program calculates 5 + 3:
+The built-in program calculates (5 + 3) * 2:
 
 ```
 > n
@@ -40,6 +40,7 @@ step 2, stack: [ 5 3 ]
 |-------------|--------------------------------------------------|
 | `PUSH`      | puts a number on the stack                       |
 | `ADD`       | replaces the top two numbers with their sum      |
+| `MUL`       | replaces the top two numbers with their product  |
 | `PRINT`     | shows the top number                             |
 | `HALT`      | stops the program                                |
 

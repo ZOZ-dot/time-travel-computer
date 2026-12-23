@@ -15,6 +15,7 @@
 typedef enum {
     OP_PUSH,  /* put a number on top of the stack */
     OP_ADD,   /* take the top two numbers, put their sum back */
+    OP_MUL,   /* take the top two numbers, put their product back */
     OP_PRINT, /* show the top number */
     OP_HALT   /* stop the computer */
 } OpCode;
@@ -77,6 +78,13 @@ static void step(Computer *c, const Instruction *program)
         break;
     }
 
+    case OP_MUL: {
+        int first = pop(c);
+        int second = pop(c);
+        push(c, first * second);
+        break;
+    }
+
     case OP_PRINT:
         if (c->count == 0) {
             stop_with_error(c, "nothing to print");
@@ -102,11 +110,13 @@ static void show_stack(const Computer *c)
 
 int main(void)
 {
-    /* This program calculates 5 + 3. */
+    /* This program calculates (5 + 3) * 2. */
     const Instruction program[] = {
         { OP_PUSH, 5 },
         { OP_PUSH, 3 },
         { OP_ADD, 0 },
+        { OP_PUSH, 2 },
+        { OP_MUL, 0 },
         { OP_PRINT, 0 },
         { OP_HALT, 0 }
     };
