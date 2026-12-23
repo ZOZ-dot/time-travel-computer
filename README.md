@@ -45,6 +45,7 @@ Only `PUSH` needs a number, for example `PUSH 5`.
 |-------------|--------------------------------------------------|
 | `PUSH`      | puts a number on the stack                       |
 | `ADD`       | replaces the top two numbers with their sum      |
+| `SUB`       | subtracts the top number from the one below it   |
 | `MUL`       | replaces the top two numbers with their product  |
 | `PRINT`     | shows the top number                             |
 | `HALT`      | stops the program                                |

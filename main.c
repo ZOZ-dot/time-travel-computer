@@ -19,6 +19,7 @@
 typedef enum {
     OP_PUSH,  /* put a number on top of the stack */
     OP_ADD,   /* take the top two numbers, put their sum back */
+    OP_SUB,   /* take the top two numbers, put their difference back */
     OP_MUL,   /* take the top two numbers, put their product back */
     OP_PRINT, /* show the top number */
     OP_HALT   /* stop the computer */
@@ -87,6 +88,13 @@ static void step(Computer *c, const Instruction *program, int length)
         break;
     }
 
+    case OP_SUB: {
+        int first = pop(c);
+        int second = pop(c);
+        push(c, second - first); /* the order matters: 10 - 4 is not 4 - 10 */
+        break;
+    }
+
     case OP_MUL: {
         int first = pop(c);
         int second = pop(c);
@@ -113,6 +121,7 @@ static const char *op_name(OpCode op)
     switch (op) {
     case OP_PUSH:  return "PUSH";
     case OP_ADD:   return "ADD";
+    case OP_SUB:   return "SUB";
     case OP_MUL:   return "MUL";
     case OP_PRINT: return "PRINT";
     case OP_HALT:  return "HALT";
@@ -151,6 +160,8 @@ static int find_op(const char *word, OpCode *op)
         *op = OP_PUSH;
     } else if (strcmp(word, "ADD") == 0) {
         *op = OP_ADD;
+    } else if (strcmp(word, "SUB") == 0) {
+        *op = OP_SUB;
     } else if (strcmp(word, "MUL") == 0) {
         *op = OP_MUL;
     } else if (strcmp(word, "PRINT") == 0) {
