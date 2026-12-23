@@ -129,33 +129,43 @@ int main(void)
     printf("n = next step, b = back in time, q = quit\n");
     show_stack(&computer);
 
-    while (1) {
+    int open = 1; /* 1 = keep asking for commands, 0 = quit */
+
+    while (open) {
         printf("> ");
-        if (fgets(input, sizeof input, stdin) == NULL || input[0] == 'q') {
+        if (fgets(input, sizeof input, stdin) == NULL) {
             break;
         }
 
-        if (input[0] == 'n') {
-            if (!computer.running) {
-                printf("The program is finished. Try b.\n");
-            } else if (saved == HISTORY_SIZE) {
-                printf("The history is full. Try b.\n");
-            } else {
-                history[saved] = computer; /* take a snapshot */
-                saved++;                   /* next empty place */
-                step(&computer, program);
-                show_stack(&computer);
+        /* One line can hold many commands, for example: nnnb */
+        for (int i = 0; input[i] != '\n' && input[i] != '\0' && open; i++) {
+            char command = input[i];
+
+            if (command == 'n') {
+                if (!computer.running) {
+                    printf("The program is finished. Try b.\n");
+                } else if (saved == HISTORY_SIZE) {
+                    printf("The history is full. Try b.\n");
+                } else {
+                    history[saved] = computer; /* take a snapshot */
+                    saved++;                   /* next empty place */
+                    step(&computer, program);
+                    show_stack(&computer);
+                }
+            } else if (command == 'b') {
+                if (saved == 0) {
+                    printf("This is the beginning of time.\n");
+                } else {
+                    saved--;                   /* go to the last snapshot */
+                    computer = history[saved]; /* restore it */
+                    show_stack(&computer);
+                }
+            } else if (command == 'q') {
+                open = 0;
+            } else if (command != ' ') {
+                printf("Please type n, b or q.\n");
+                break; /* ignore the rest of this line */
             }
-        } else if (input[0] == 'b') {
-            if (saved == 0) {
-                printf("This is the beginning of time.\n");
-            } else {
-                saved--;                   /* go to the last snapshot */
-                computer = history[saved]; /* restore it */
-                show_stack(&computer);
-            }
-        } else {
-            printf("Please type n, b or q.\n");
         }
     }
 

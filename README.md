@@ -21,6 +21,8 @@ gcc -Wall -Wextra main.c -o computer
 | `b` | go back one step     |
 | `q` | quit                 |
 
+You can type several commands on one line: `nnnb` runs three steps and goes back one.
+
 ## Example
 
 The built-in program calculates (5 + 3) * 2:
