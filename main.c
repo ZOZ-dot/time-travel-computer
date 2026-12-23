@@ -108,9 +108,36 @@ static void step(Computer *c, const Instruction *program, int length)
     }
 }
 
-static void show_stack(const Computer *c)
+static const char *op_name(OpCode op)
 {
-    printf("step %d, stack: [", c->pc);
+    switch (op) {
+    case OP_PUSH:  return "PUSH";
+    case OP_ADD:   return "ADD";
+    case OP_MUL:   return "MUL";
+    case OP_PRINT: return "PRINT";
+    case OP_HALT:  return "HALT";
+    }
+    return "?";
+}
+
+/* Show the last executed instruction and the stack after it. */
+static void show_state(const Computer *c, const Instruction *program)
+{
+    int step_number = c->pc;
+    char text[LINE_SIZE] = "start";
+
+    if (step_number > 0) {
+        /* Steps count from 1, but the array counts from 0. */
+        Instruction last = program[step_number - 1];
+
+        if (last.op == OP_PUSH) {
+            snprintf(text, sizeof text, "%s %d", op_name(last.op), last.value);
+        } else {
+            snprintf(text, sizeof text, "%s", op_name(last.op));
+        }
+    }
+
+    printf("step %d: %-8s stack: [", step_number, text);
     for (int i = 0; i < c->count; i++) {
         printf(" %d", c->stack[i]);
     }
@@ -204,7 +231,7 @@ int main(int argc, char *argv[])
     char input[INPUT_SIZE];
 
     printf("n = next step, b = back in time, q = quit\n");
-    show_stack(&computer);
+    show_state(&computer, program);
 
     int open = 1; /* 1 = keep asking for commands, 0 = quit */
 
@@ -227,7 +254,7 @@ int main(int argc, char *argv[])
                     history[saved] = computer; /* take a snapshot */
                     saved++;                   /* next empty place */
                     step(&computer, program, length);
-                    show_stack(&computer);
+                    show_state(&computer, program);
                 }
             } else if (command == 'b') {
                 if (saved == 0) {
@@ -235,7 +262,7 @@ int main(int argc, char *argv[])
                 } else {
                     saved--;                   /* go to the last snapshot */
                     computer = history[saved]; /* restore it */
-                    show_stack(&computer);
+                    show_state(&computer, program);
                 }
             } else if (command == 'q') {
                 open = 0;

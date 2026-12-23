@@ -29,11 +29,11 @@ You can type several commands on one line: `nnnb` runs three steps and goes back
 
 ```
 > n
-step 2, stack: [ 5 3 ]
+step 2: PUSH 3   stack: [ 5 3 ]
 > n
-step 3, stack: [ 8 ]
+step 3: ADD      stack: [ 8 ]
 > b
-step 2, stack: [ 5 3 ]
+step 2: PUSH 3   stack: [ 5 3 ]
 ```
 
 ## Instructions
