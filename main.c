@@ -1,6 +1,7 @@
 /*
  * Time-Travel Computer
- * Version 3: reads its program from a text file.
+ * A tiny computer that runs a program from a text file
+ * and can go back in time, one step at a time.
  *
  * Compile: gcc -Wall -Wextra main.c -o computer
  * Run:     ./computer demo.txt
@@ -9,7 +10,7 @@
 #include <string.h>
 
 #define STACK_SIZE 16
-#define HISTORY_SIZE 100
+#define HISTORY_SIZE 1000
 #define INPUT_SIZE 32
 #define PROGRAM_SIZE 100
 #define LINE_SIZE 80
@@ -21,6 +22,7 @@ typedef enum {
     OP_ADD,   /* take the top two numbers, put their sum back */
     OP_SUB,   /* take the top two numbers, put their difference back */
     OP_MUL,   /* take the top two numbers, put their product back */
+    OP_JNZ,   /* jump if not zero: go to another instruction */
     OP_PRINT, /* show the top number */
     OP_HALT   /* stop the computer */
 } OpCode;
@@ -28,7 +30,7 @@ typedef enum {
 /* One instruction, for example: PUSH 5 */
 typedef struct {
     OpCode op;
-    int value; /* only used by PUSH */
+    int value; /* used by PUSH (a number) and JNZ (where to jump) */
 } Instruction;
 
 /* The complete state of the computer. */
@@ -36,11 +38,16 @@ typedef struct {
     int stack[STACK_SIZE];
     int count;   /* how many numbers are on the stack */
     int pc;      /* program counter: index of the next instruction */
+    int steps;   /* how many steps were executed */
+    int current; /* number of the last executed instruction, counted from 1 */
     int running; /* 1 = running, 0 = stopped */
 } Computer;
 
 static void stop_with_error(Computer *c, const char *message)
 {
+    if (!c->running) {
+        return; /* only report the first error */
+    }
     printf("ERROR: %s\n", message);
     c->running = 0;
 }
@@ -75,6 +82,8 @@ static void step(Computer *c, const Instruction *program, int length)
 
     Instruction current = program[c->pc];
     c->pc++;
+    c->steps++;
+    c->current = c->pc;
 
     switch (current.op) {
     case OP_PUSH:
@@ -102,6 +111,15 @@ static void step(Computer *c, const Instruction *program, int length)
         break;
     }
 
+    case OP_JNZ:
+        /* The top number stays on the stack. */
+        if (c->count == 0) {
+            stop_with_error(c, "stack is empty");
+        } else if (c->stack[c->count - 1] != 0) {
+            c->pc = current.value - 1; /* people count from 1, arrays from 0 */
+        }
+        break;
+
     case OP_PRINT:
         if (c->count == 0) {
             stop_with_error(c, "nothing to print");
@@ -116,6 +134,12 @@ static void step(Computer *c, const Instruction *program, int length)
     }
 }
 
+/* 1 if the instruction needs a number, for example PUSH 5. */
+static int needs_number(OpCode op)
+{
+    return op == OP_PUSH || op == OP_JNZ;
+}
+
 static const char *op_name(OpCode op)
 {
     switch (op) {
@@ -123,6 +147,7 @@ static const char *op_name(OpCode op)
     case OP_ADD:   return "ADD";
     case OP_SUB:   return "SUB";
     case OP_MUL:   return "MUL";
+    case OP_JNZ:   return "JNZ";
     case OP_PRINT: return "PRINT";
     case OP_HALT:  return "HALT";
     }
@@ -132,21 +157,20 @@ static const char *op_name(OpCode op)
 /* Show the last executed instruction and the stack after it. */
 static void show_state(const Computer *c, const Instruction *program)
 {
-    int step_number = c->pc;
     char text[LINE_SIZE] = "start";
 
-    if (step_number > 0) {
-        /* Steps count from 1, but the array counts from 0. */
-        Instruction last = program[step_number - 1];
+    if (c->current > 0) {
+        /* Instructions count from 1, but the array counts from 0. */
+        Instruction last = program[c->current - 1];
 
-        if (last.op == OP_PUSH) {
+        if (needs_number(last.op)) {
             snprintf(text, sizeof text, "%s %d", op_name(last.op), last.value);
         } else {
             snprintf(text, sizeof text, "%s", op_name(last.op));
         }
     }
 
-    printf("step %d: %-8s stack: [", step_number, text);
+    printf("step %d: %-8s stack: [", c->steps, text);
     for (int i = 0; i < c->count; i++) {
         printf(" %d", c->stack[i]);
     }
@@ -164,6 +188,8 @@ static int find_op(const char *word, OpCode *op)
         *op = OP_SUB;
     } else if (strcmp(word, "MUL") == 0) {
         *op = OP_MUL;
+    } else if (strcmp(word, "JNZ") == 0) {
+        *op = OP_JNZ;
     } else if (strcmp(word, "PRINT") == 0) {
         *op = OP_PRINT;
     } else if (strcmp(word, "HALT") == 0) {
@@ -202,8 +228,8 @@ static int load_program(const char *filename, Instruction *program)
         const char *problem = NULL;
         if (!find_op(word, &instruction.op)) {
             problem = "unknown instruction";
-        } else if (instruction.op == OP_PUSH && parts != 2) {
-            problem = "PUSH needs a number";
+        } else if (needs_number(instruction.op) && parts != 2) {
+            problem = "this instruction needs a number";
         } else if (length == PROGRAM_SIZE) {
             problem = "the program is too long";
         }
@@ -219,7 +245,38 @@ static int load_program(const char *filename, Instruction *program)
     }
 
     fclose(file);
+
+    /* Every jump must lead to an instruction that exists. */
+    for (int i = 0; i < length; i++) {
+        int target = program[i].value;
+        if (program[i].op == OP_JNZ && (target < 1 || target > length)) {
+            printf("ERROR: JNZ %d leads nowhere, the program has %d instructions\n",
+                   target, length);
+            return -1;
+        }
+    }
+
     return length;
+}
+
+/* Save a snapshot, then execute one step. Returns 0 if that is impossible. */
+static int go_forward(Computer *c, Computer *history, int *saved,
+                      const Instruction *program, int length)
+{
+    if (!c->running) {
+        printf("The program is finished. Try b.\n");
+        return 0;
+    }
+    if (*saved == HISTORY_SIZE) {
+        printf("The history is full after %d steps. Try b.\n", HISTORY_SIZE);
+        return 0;
+    }
+
+    history[*saved] = *c; /* take a snapshot */
+    (*saved)++;           /* next empty place */
+    step(c, program, length);
+    show_state(c, program);
+    return 1;
 }
 
 int main(int argc, char *argv[])
@@ -241,7 +298,7 @@ int main(int argc, char *argv[])
     int saved = 0;                  /* how many snapshots we have */
     char input[INPUT_SIZE];
 
-    printf("n = next step, b = back in time, q = quit\n");
+    printf("n = next step, b = back in time, r = run to the end, q = quit\n");
     show_state(&computer, program);
 
     int open = 1; /* 1 = keep asking for commands, 0 = quit */
@@ -257,15 +314,11 @@ int main(int argc, char *argv[])
             char command = input[i];
 
             if (command == 'n') {
-                if (!computer.running) {
-                    printf("The program is finished. Try b.\n");
-                } else if (saved == HISTORY_SIZE) {
-                    printf("The history is full. Try b.\n");
-                } else {
-                    history[saved] = computer; /* take a snapshot */
-                    saved++;                   /* next empty place */
-                    step(&computer, program, length);
-                    show_state(&computer, program);
+                go_forward(&computer, history, &saved, program, length);
+            } else if (command == 'r') {
+                while (go_forward(&computer, history, &saved, program, length)
+                       && computer.running) {
+                    /* keep going until the program stops */
                 }
             } else if (command == 'b') {
                 if (saved == 0) {
@@ -278,7 +331,7 @@ int main(int argc, char *argv[])
             } else if (command == 'q') {
                 open = 0;
             } else if (command != ' ') {
-                printf("Please type n, b or q.\n");
+                printf("Please type n, b, r or q.\n");
                 break; /* ignore the rest of this line */
             }
         }
