@@ -78,3 +78,8 @@ to 1000 steps. The stack holds up to 16 numbers.
 - why arrays start at 0, and how to avoid off-by-one errors
 - reading a text file line by line and comparing words with `strcmp`
 - finding a bug by checking the state after every step
+
+## AI support
+
+I wrote key parts of the logic step by step. The base code, edits and fixes were
+made with AI.
